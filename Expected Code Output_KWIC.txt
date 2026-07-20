@@ -1,0 +1,15 @@
+Expected Code Output:
+
+=== Raw Input ===
+  Software Architecture in Practice
+  Pipes and Filters System
+
+=== KWIC Index Output (Pipes and Filters) ===
+  -> Architecture in Practice Software
+  -> Filters System Pipes and
+  -> Practice Software Architecture in
+  -> Software Architecture in Practice
+  -> System Pipes and Filters
+  -> and Filters System Pipes
+  -> in Practice Software Architecture
+  -> Pipes and Filters System
