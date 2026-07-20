@@ -20,8 +20,15 @@ from typing import Iterator, List
 ## ----------------- FILTERS ----------------------------
 def input_filter(lines: List[str]) -> Iterator[str]:
     """
-    FILTER 1: Reads raw text lines from the input source.
-    Pipes out: Individual line strings.
+    FILTER 1: Line Reader (Input Stream Producer
+    Responsibilities:
+      - Ingests raw input strings from an external source (file, stdin, array, ETC).
+      - Cleans basic whitespace or formatting issues.
+      - Produces an initial stream of valid text lines.
+    
+    Architectural Note:
+      - Does not care how lines will be shifted or alphabetized.
+      - Isolated from downstream consumer logic.
     """
     for line in lines:
         cleaned = line.strip()
@@ -30,35 +37,59 @@ def input_filter(lines: List[str]) -> Iterator[str]:
 
 def shift_filter(line_stream: Iterator[str]) -> Iterator[str]:
     """
-    FILTER 2: Consumes lines and generates all circular shifts for each.
-    Pipes out: Circularly shifted line strings.
+    FILTER 2: Circular Shifter (Data Expansion)
+    Responsibilities:
+      - Consumes a stream of individual text lines.
+      - Tokenizes each line into words.
+      - Dynamically generates every possible circular shift for that line.
+      - Yields each shifted line into the output pipe immediately.
+      
+    Architectural Note:
+      - Demonstrates Stream Processing: Generates and emits shifts one-by-one 
+        as lines arrive, without waiting for the entire input set to finish.
     """
     for line in line_stream:
         words = line.split()
         num_words = len(words)
         
-        # Generate every circular shift of the current line
-        for i in range(num_words):
+        # Generate every circular shift of the current line, computes all N permutations for an N-word line
+        for i in range(num_words):  # Circular slice: words starting at 'i' to end + words from start to 'i'
             shifted_words = words[i:] + words[:i]
             yield " ".join(shifted_words)
 
 def alphabetize_filter(shift_stream: Iterator[str]) -> Iterator[str]:
     """
-    FILTER 3: Collects shifted lines and sorts them alphabetically.
-    Pipes out: Alphabetized shifted line strings.
-    
-    Note: Sorting requires an internal buffer (a batch boundary), 
-          reflecting the space/time trade-off mentioned by Shaw & Garlan.
+    FILTER 3: Alphabetical Sorter (Pipeline Synchronization / Batching Point)
+    Responsibilities:
+      - Collects all incoming shifted strings from the input pipe.
+      - Sorts the collection in case-insensitive alphabetical order.
+      - Emits the sorted results downstream.
+      
+    Architectural Note:
+      - Illustrates a Pipeline Bottleneck: Sorting is fundamental, so  
+       this filter MUST collect all data (`list(shift_stream)`) 
+        before it can yield its first output item.
+      - High memory footprint during the sorting phase.
     """
-    all_shifts = list(shift_stream)  # Buffer stream to perform sort
+    # Pipeline Synchronization Barrier:
+    # Consume the entire stream into a local buffer so we can sort globally.    
+    all_shifts = list(shift_stream) 
+    # Sort alphabetically
     all_shifts.sort(key=lambda s: s.lower())
+    # Re-stream the sorted elements to the next pipe
     for shift in all_shifts:
         yield shift
 
 def output_filter(sorted_stream: Iterator[str]) -> Iterator[str]:
     """
-    FILTER 4: Formats sorted lines for output.
-    Pipes out: Formatted output lines ready for display or logging.
+    FILTER 4: Output Formatter (Consumer / Sink)
+    Responsibilities:
+      - Accepts the final stream of sorted strings.
+      - Applies presentation formatting
+      - Prepares final output for terminal display
+      
+    Architectural Note:
+      - Decouples presentation rules from computational steps (shifting/sorting).
     """
     for line in sorted_stream:
         yield f"  -> {line}"
@@ -78,7 +109,7 @@ def run_kwic_pipeline(raw_data: List[str]) -> List[str]:
     # Process the stream to completion
     return list(pipe_4)
 
-## --------------------------- Demonstration ---------------------------
+## --------------------------- Demonstration of Code Execution ---------------------------
 if __name__ == "__main__":
     sample_input = [
         "Software Architecture in Practice",
