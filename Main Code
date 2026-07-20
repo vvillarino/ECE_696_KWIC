@@ -1,0 +1,95 @@
+# This is Pipes-n-Filters software architecture, implementing Parnas' problem, KWIC, per "An Introduction to Software Architecture" by David Garlan and Mary Shaw (1994)
+# This is part of the assigment KWIC for ECE 696B summer 2026, by V. Villarino
+
+# Instructions
+# Implement KWIC in assigned style per group D, which is Data-flow (Pipes-n-filters), can use Threads
+
+# KWIC Problem:
+# The KWIC [Key Word in Context] index system accepts an ordered set of
+# lines, each line is an ordered set of words, and each word is an ordered
+# set of characters. Any line may be ``circularly shifted'' by repeatedly
+# removing the first word and appending it at the end of the line. The
+# KWIC index system outputs a listing of all circular shifts of all lines in
+# alphabetical order.
+
+# Pipe and Filter Solution Pathway per "An Introduction to Software Architecture", Figure 9:-
+  # Input Medium --> Input --> Circular Shift --> Alphabetizer -->  Output --> Output Medium
+
+from typing import Iterator, List
+
+## ----------------- FILTERS ----------------------------
+def input_filter(lines: List[str]) -> Iterator[str]:
+    """
+    FILTER 1: Reads raw text lines from the input source.
+    Pipes out: Individual line strings.
+    """
+    for line in lines:
+        cleaned = line.strip()
+        if cleaned:
+            yield cleaned
+
+def shift_filter(line_stream: Iterator[str]) -> Iterator[str]:
+    """
+    FILTER 2: Consumes lines and generates all circular shifts for each.
+    Pipes out: Circularly shifted line strings.
+    """
+    for line in line_stream:
+        words = line.split()
+        num_words = len(words)
+        
+        # Generate every circular shift of the current line
+        for i in range(num_words):
+            shifted_words = words[i:] + words[:i]
+            yield " ".join(shifted_words)
+
+def alphabetize_filter(shift_stream: Iterator[str]) -> Iterator[str]:
+    """
+    FILTER 3: Collects shifted lines and sorts them alphabetically.
+    Pipes out: Alphabetized shifted line strings.
+    
+    Note: Sorting requires an internal buffer (a batch boundary), 
+          reflecting the space/time trade-off mentioned by Shaw & Garlan.
+    """
+    all_shifts = list(shift_stream)  # Buffer stream to perform sort
+    all_shifts.sort(key=lambda s: s.lower())
+    for shift in all_shifts:
+        yield shift
+
+def output_filter(sorted_stream: Iterator[str]) -> Iterator[str]:
+    """
+    FILTER 4: Formats sorted lines for output.
+    Pipes out: Formatted output lines ready for display or logging.
+    """
+    for line in sorted_stream:
+        yield f"  -> {line}"
+
+## ------------------------- PIPELINE -----------------------------
+# At this step, will connect the filters to pipes to streamline the signal pathway
+
+def run_kwic_pipeline(raw_data: List[str]) -> List[str]:
+    """
+    Connects filters sequentially: Input -> Shift -> Alphabetize -> Output
+    """
+    pipe_1 = input_filter(raw_data)
+    pipe_2 = shift_filter(pipe_1)
+    pipe_3 = alphabetize_filter(pipe_2)
+    pipe_4 = output_filter(pipe_3)
+    
+    # Process the stream to completion
+    return list(pipe_4)
+
+## --------------------------- Demonstration ---------------------------
+if __name__ == "__main__":
+    sample_input = [
+        "Software Architecture in Practice",
+        "Pipes and Filters System"
+    ]
+
+    print("=== Raw Input ===")
+    for item in sample_input:
+        print(f"  {item}")
+
+    print("\n=== KWIC Index Output (Pipes and Filters) ===")
+    results = run_kwic_pipeline(sample_input)
+    for line in results:
+        print(line)
